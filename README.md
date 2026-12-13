@@ -4,6 +4,8 @@ HIT网络研讨会项目主页。
 
 Source of the HIT Webinar homepage.
 
+Codex 读写权限验证：已成功读取并直接更新本仓库 `main` 分支的 README。
+
 ## report内容部分规则说明：
 * 更新`assets/data.js`中的`reports`变量，在其中按照前期格式添加一个js对象（类似于JSON）；
 * 其中，id: 常规活动以routine{no}命名，如routine23。特邀报告以talk{yymmdd}命名，如talk230106；
