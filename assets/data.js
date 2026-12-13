@@ -17,6 +17,42 @@ HIT网络研讨会主要由几位学术界的小伙伴基于兴趣发起，属�
 
 const reports = [
     {
+        id: "talk261218",
+        photo: "talk261218.jpg",
+        date: "2026/12/18",
+        title: "面向普惠医疗的 AI 评测：InclusionMed 的设计与实践",
+        speaker: "朱心远 蚂蚁健康",
+        host: "杨健程 ELLIS & Aalto",
+        materials: [
+            {
+                tag: "讲者主页",
+                href: "https://xinyuanzhu.xyz/"
+            },
+            {
+                tag: "视频回放",
+                // href: "https://www.bilibili.com/video/#TODO"
+            },
+        ],
+        link: {
+            tag: "#腾讯会议：248-863-970",
+            href: "https://meeting.tencent.com/dm/Io9E9elAX6uw"
+        },
+        info: {
+            abstract: `
+            近期，InclusionMed 发布了医疗 AI 评测全景图谱（InclusionMed Atlas）和首期评测指数（InclusionMed Index）。作为一项以普惠医疗为导向的开放评测倡议，InclusionMed 旨在帮助研究者和医疗从业者了解 AI 模型的能力与适用范围，识别现有评测尚未覆盖的医疗需求。
+
+            本次报告将介绍 InclusionMed 的发起背景、设计理念与首期评测结果，探讨如何让医疗 AI 评测更好地反映不同人群在不同资源条件下的实际需求。
+            `,
+            bio: `
+            朱心远，蚂蚁健康算法研究员，InclusionMed 项目组成员。2021 年本科毕业于中国科学技术大学少年班，2026 年获该校人工智能博士学位，师从何向南教授和冯福利教授。主要研究 LLM Agent 及其在医学与生命科学领域的应用，重点关注医疗 AI 评测、长程智能体及 AI 辅助药物发现。以第一作者在 Nature Computational Science、Nature Communications、Cell Reports 等国际知名期刊发表论文。
+            `,
+        },
+        topics: [
+            "Healthcare",
+            "Intelligence"
+        ]
+    },
+    {
         id: "talk261023",
         poster: "talk261023.jpg",
         photo: "talk261023.jpg",
