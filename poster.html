@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>海报工具 · HIT Webinar</title>
+<title>海报与推送资料 · HIT Webinar</title>
 <link rel="icon" href="assets/favicon.ico">
 <style>
 [hidden]{display:none!important}
@@ -29,7 +29,20 @@ figcaption b{font-size:14px}
 figcaption span{color:#5d6470;font-size:12px}
 figure img{width:100%;height:auto;display:block}
 .empty{color:#8a919c;padding:40px 0;text-align:center}
-.hint{color:#8a919c;font-size:12px}
+.hint{color:#5d6470;font-size:12px}
+.kit{display:grid;gap:12px;min-width:0}
+.tools{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.kit p{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}
+.kit summary{cursor:pointer;color:#115d9c;font-weight:600;margin-top:8px}
+.kit textarea{width:100%;margin-top:5px;font:inherit}
+.kit #feedback{color:#15654d;font-size:13px}
+.kit #origInfo{overflow-wrap:anywhere}
+@media(max-width:900px){
+  .kit{grid-row:1}
+  .top select{order:1;flex-basis:100%;max-width:100%;min-width:0;font-size:16px}
+  button,.btn,.drop{min-height:42px;display:inline-flex;align-items:center}
+  figcaption{flex-wrap:wrap}
+}
 </style>
 <script src="assets/data.js"></script>
 </head>
@@ -37,9 +50,9 @@ figure img{width:100%;height:auto;display:block}
 <main>
   <div class="top">
     <a href="./"><img class="logo" src="assets/logo.png" alt="HIT Webinar"></a>
-    <h1>海报工具</h1>
+    <h1>海报与推送资料</h1>
     <button id="prev" title="上一期 (←)">←</button>
-    <select id="event"></select>
+    <select id="event" aria-label="选择活动"></select>
     <button id="next" title="下一期 (→)">→</button>
     <label class="drop" id="drop">试用照片…<input type="file" id="file" accept="image/*" hidden></label>
   </div>
@@ -47,9 +60,25 @@ figure img{width:100%;height:auto;display:block}
   <div class="grid">
     <figure><figcaption><b>自动海报</b><span id="posterInfo"></span><a class="btn primary" id="posterDl" hidden>下载</a></figcaption><img id="posterImg" alt="" hidden><div class="empty" id="posterEmpty">生成中…</div></figure>
     <figure><figcaption><b>直播封面</b><span id="coverInfo"></span><a class="btn primary" id="coverDl" hidden>下载</a></figcaption><img id="coverImg" alt="" hidden><div class="empty" id="coverEmpty">生成中…</div></figure>
-    <figure><figcaption><b>原始海报</b><span id="origInfo"></span><a class="btn" id="origDl" hidden target="_blank">打开</a></figcaption><img id="origImg" alt="" hidden><div class="empty" id="origEmpty">没有上传的原始海报</div></figure>
+    <div class="kit">
+      <figure>
+        <figcaption><b>推送资料</b><span id="feedback" role="status"></span></figcaption>
+        <div class="tools">
+          <button class="btn primary" id="copyAll">复制全部资料</button>
+          <button id="copyAbstract">复制摘要</button>
+          <button id="copyBio">复制简介</button>
+          <a class="btn" id="photoDl" hidden download>下载讲者头像</a>
+          <button id="copyUrl">复制本场链接</button>
+        </div>
+        <textarea id="manual" hidden readonly rows="6" aria-label="手动复制资料"></textarea>
+        <p id="basic"></p>
+        <details id="intro"><summary>报告摘要</summary><p id="abstract"></p></details>
+        <details id="profile"><summary>讲者简介</summary><p id="bio"></p></details>
+      </figure>
+      <figure id="original" hidden><figcaption><b>原始海报</b><span id="origInfo"></span><a class="btn" id="origDl" hidden target="_blank" rel="noopener">打开</a><a class="btn" id="saveOrig" download>下载</a></figcaption><img id="origImg" alt="原始海报" hidden><div class="empty" id="origEmpty"></div></figure>
+    </div>
   </div>
-  <p class="hint">组织者用：选一期活动，查看自动生成的海报和直播封面，并与原始海报对照。← → 切换活动。“试用照片”只在本机预览，不会上传；要正式使用，请把照片放到 assets/speaker/ 并在 data.js 里写 photo 字段。</p>
+  <p class="hint">用 ← → 切换活动。“复制本场链接”可把这一期的资料页发给同事。“试用照片”只在本机预览，不会上传。</p>
 </main>
 <script type="module">
 import { generate } from "./assets/posterkit/poster.js";
@@ -58,12 +87,91 @@ const $ = id => document.getElementById(id);
 const events = typeof reports !== "undefined" ? reports.filter(r => r.id && r.date) : [];
 let idx = 0, trial = null, seq = 0;
 
-$("event").innerHTML = events.map((r, i) => {
-  const kind = r.id.startsWith("routine") ? `论文精读${r.id.replace(/\D/g, "")}` : "特邀报告";
-  return `<option value="${i}">${r.date} · ${kind} · ${r.speaker || r.speakerPaper || ""}${r.photo ? " · 有照片" : ""} · ${r.title.replace(/<[^>]+>/g, "")}</option>`;
-}).join("");
-
-function setStatus(html) { $("status").innerHTML = html; }
+// Only named public fields enter the copy. Never copy a raw invitation or the report object.
+function plain(value) {
+  if (typeof value !== "string") return "";
+  return value.replace(/<br\s*\/?>/gi, "\n").replace(/<\/?[a-z][^>]*>/gi, "")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .split(/\r?\n/).map(s => s.trim()).filter(s => !/(?:内部备注|内部资料|仅供内部|候选讲者|候选嘉宾|docs\.qq\.com|会议密码|入会密码|主持人密钥|(?:口令|密码|备注|候选|passcode|password|pwd)\s*[:：=])/i.test(s))
+    .join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+function kind(r) {
+  return r.id.startsWith("routine") ? "论文精读第" + r.id.replace(/\D/g, "") + "期" : "特邀报告";
+}
+function homepage(href) {
+  try {
+    const url = new URL(href);
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password ||
+        /(?:^|\.)(?:docs\.qq\.com|meeting\.tencent\.com|zoom\.us)$/i.test(url.hostname)) return "";
+    for (const key of url.searchParams.keys()) if (!["user","hl","view_op","sortby"].includes(key)) return "";
+    return url.href;
+  } catch { return ""; }
+}
+function materials(r) {
+  const rows = [
+    ["活动类型", kind(r)], ["报告题目", r.title],
+    ["北京时间", r.date + " " + (r.daytime || "周五 20:00")],
+    ["讲者", r.speaker], ["论文分享", r.speakerPaper], ["作者精读", r.speakerAuthor],
+    ["新闻分享", r.speakerNews], ["主持人", r.host]
+  ];
+  for (const m of r.materials || []) if (m.tag === "讲者主页") rows.push([m.tag, homepage(m.href)]);
+  // Match the homepage cutoff. A past event should never advertise its old meeting.
+  const active = Date.now() <= new Date(r.date + " 23:59:59").getTime();
+  const href = active ? (r.link?.href || "").trim() : "";
+  const tag = r.link?.tag || "";
+  if (/^https:\/\/meeting\.tencent\.com\/(?:dm|dw)\/[\w-]+(?:\?fromDw=\w+)?$/.test(href)) {
+    rows.push(["腾讯会议号", tag.match(/\b\d{3}-\d{3}-\d{3,4}\b/)?.[0]], ["入会链接", href]);
+  } else if (/^https:\/\/[\w.-]+\.zoom\.us\/j\/\d+$/.test(href)) {
+    rows.push(["Zoom 会议号", tag.match(/\b\d{3} \d{4} \d{4}\b/)?.[0]], ["入会链接", href]);
+  }
+  const basic = rows.map(([k,v]) => [k,plain(v)]).filter(([,v]) => v).map(([k,v]) => k + "：" + v).join("\n");
+  const abstract = plain(r.info?.abstract), bio = plain(r.info?.bio);
+  const all = [basic, abstract && "报告摘要\n" + abstract, bio && "讲者简介\n" + bio].filter(Boolean).join("\n\n");
+  return {basic, abstract, bio, all};
+}
+function renderKit(item) {
+  const data = materials(item), manual = $("manual"), feedback = $("feedback");
+  feedback.textContent = manual.value = "";
+  manual.hidden = true;
+  for (const key of ["basic", "abstract", "bio"]) $(key).textContent = data[key];
+  for (const [id, text] of [["intro", data.abstract], ["profile", data.bio]]) {
+    $(id).hidden = !text;
+    $(id).open = window.innerWidth > 900;
+  }
+  for (const [id, text] of [["copyAll", data.all], ["copyAbstract", data.abstract], ["copyBio", data.bio], ["copyUrl", location.href]]) {
+    $(id).hidden = !text;
+    $(id).onclick = async () => {
+      manual.hidden = true;
+      const current = seq;
+      try {
+        const value = id === "copyAll" ? materials(item).all : text;
+        await navigator.clipboard.writeText(value);
+        if (current === seq) feedback.textContent = "已复制";
+      } catch {
+        if (current !== seq) return;
+        feedback.textContent = "请手动复制下方内容";
+        manual.hidden = false;
+        manual.value = id === "copyAll" ? materials(item).all : text;
+        manual.focus();
+        manual.select();
+      }
+    };
+  }
+  const photo = $("photoDl");
+  photo.hidden = !/^[\w.-]+\.(?:jpe?g|png|webp)$/i.test(item.photo || "");
+  if (photo.hidden) photo.removeAttribute("href");
+  else photo.href = "assets/speaker/" + item.photo;
+}
+events.forEach((r, i) => {
+  const speaker = plain(r.speaker || r.speakerPaper || r.speakerAuthor);
+  $("event").add(new Option([plain(r.date), kind(r), speaker, r.photo && "有照片", plain(r.title)].filter(Boolean).join(" · "), i));
+});
+function setStatus(text, cls = "") {
+  const span = document.createElement("span");
+  span.className = cls;
+  span.textContent = text;
+  $("status").replaceChildren(span);
+}
 
 function slot(name, state) {
   const img = $(name + "Img"), empty = $(name + "Empty"), dl = $(name + "Dl"), info = $(name + "Info");
@@ -78,13 +186,16 @@ function slot(name, state) {
 async function show() {
   const my = ++seq, item = events[idx];
   $("event").value = idx;
-  history.replaceState(null, "", "?id=" + item.id);
+  history.replaceState(null, "", "?id=" + encodeURIComponent(item.id));
+  renderKit(item);
   const source = trial ? "试用照片（仅本机）" : item.photo ? `网站照片 assets/speaker/${item.photo}` : null;
-  setStatus(source ? `照片：${source}` : `<span class="warn">这一期没有 photo 字段，自动海报和封面使用占位头像。</span>`);
+  setStatus(source ? "照片：" + source : "这一期没有网站照片，自动海报和封面使用占位头像。", source ? "" : "warn");
+  $("original").hidden = !item.poster;
   if (item.poster) {
-    const src = "assets/poster/" + item.poster;
+    const src = "assets/poster/" + encodeURIComponent(item.poster);
     slot("orig", { src, href: src, info: item.poster });
-  } else slot("orig", { empty: "没有上传的原始海报" });
+    $("saveOrig").href = src;
+  } else slot("orig", {});
   for (const kind of ["poster", "cover"]) {
     slot(kind, { empty: "生成中…" });
     generate(item, kind, trial).then(r => {
@@ -104,7 +215,7 @@ $("event").addEventListener("change", e => go(+e.target.value));
 $("prev").onclick = () => go(idx - 1);
 $("next").onclick = () => go(idx + 1);
 document.addEventListener("keydown", e => {
-  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+  if (["SELECT", "INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
   if (e.key === "ArrowLeft") { go(idx - 1); e.preventDefault(); }
   if (e.key === "ArrowRight") { go(idx + 1); e.preventDefault(); }
 });
@@ -127,7 +238,7 @@ drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("
 const wanted = new URLSearchParams(location.search).get("id");
 const start = events.findIndex(r => r.id === wanted);
 if (events.length) go(start >= 0 ? start : 0);
-else setStatus('<span class="err">读不到 assets/data.js</span>');
+else setStatus("读不到 assets/data.js", "err");
 </script>
 </body>
 </html>
